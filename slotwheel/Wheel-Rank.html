@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Slot FINAL SNAP</title>
+
+<style>
+body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+#container {
+  width: 500px;
+  height: 700px;
+  margin: auto;
+  position: relative;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+#container.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#slotWrap {
+  width: 500px;
+  height: 700px;
+  overflow: hidden;
+  position: relative;
+}
+
+#slot {
+  display: flex;
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  overflow: visible; /* <<< WICHTIG */
+}
+
+#slotWrap.hide {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.symbol {
+  width: 180px;
+  height: 180px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.symbol img {
+  width: 180px;
+  height: 180px;
+  object-fit: contain;
+  transition: transform 0.4s ease, filter 0.4s ease;
+}
+
+.symbol.win {
+  overflow: visible; /* <<< WICHTIG */
+  z-index: 100;
+}
+
+.symbol.win img {
+  transform: scale(3.2);
+  filter: drop-shadow(0 0 20px white) drop-shadow(0 0 40px white);
+}
+
+#marker {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border: 4px solid white;
+  border-radius: 18px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 25px white;
+  pointer-events: none;
+  z-index: 30;
+  transition: transform 0.5s ease;
+}
+
+#winnerOverlay {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255,215,0,0.25), transparent 45%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+#bigWinner {
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  object-fit: contain;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  transition: transform 0.4s ease;
+  z-index: 40;
+  pointer-events: none;
+}
+
+#bigWinner.show {
+  transform: translate(-50%, -50%) scale(1);
+}
+
+#winnerOverlay.show {
+  opacity: 1;
+}
+
+#resultText {
+  position: absolute;
+  width: 100%;
+  text-align: center;
+  font-size: 42px;
+  font-weight: bold;
+  color: white;
+  text-shadow: 0 0 12px purple, 0 0 25px purple;
+  bottom: 25px;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+#resultText.show {
+  opacity: 1;
+}
+</style>
+</head>
+
+<body>
+
+<audio id="spinSound" src="sounds/spin.mp3"></audio>
+<audio id="winSound" src="sounds/win.mp3"></audio>
+
+<div id="container">
+  <div id="slotWrap">
+    <div id="slot"></div>
+  </div>
+
+  <div id="marker"></div>
+  <div id="winnerOverlay"></div>
+  <img id="bigWinner" />
+  <div id="resultText"></div>
+</div>
+
+<script>
+const images = [
+  "0.png","1.png","2.png","3.png","4.png","5.png","6.png","7.png","8.png","9.png",
+  "10.png","11.png","12.png","13.png","14.png","15.png","16.png","17.png","18.png",
+  "19.png","20.png","21.png","22.png"
+];
+
+const container = document.getElementById("container");
+const slot = document.getElementById("slot");
+const marker = document.getElementById("marker");
+const winnerOverlay = document.getElementById("winnerOverlay");
+const resultText = document.getElementById("resultText");
+
+const spinSound = document.getElementById("spinSound");
+const winSound = document.getElementById("winSound");
+
+const SYMBOL_WIDTH = 180;
+const CENTER_X = 250;
+
+let running = false;
+let posX = 0;
+let currentResultIndex = 0;
+
+function buildSlot() {
+  slot.innerHTML = "";
+  for (let i = 0; i < 6; i++) {
+    images.forEach(img => {
+      const d = document.createElement("div");
+      d.className = "symbol";
+      const im = document.createElement("img");
+      im.src = "ranks/" + img;
+      d.appendChild(im);
+      slot.appendChild(d);
+    });
+  }
+}
+
+function startSpin() {
+  if (running) return;
+  running = true;
+
+  buildSlot();
+
+  container.classList.add("show");
+  winnerOverlay.classList.remove("show");
+  resultText.classList.remove("show");
+
+  document.querySelectorAll(".symbol").forEach(s => s.classList.remove("win"));
+
+  posX = 0;
+  slot.style.transform = `translateX(${CENTER_X - SYMBOL_WIDTH / 2}px) translateY(-50%)`;
+
+  spinSound.currentTime = 0;
+  spinSound.loop = true;
+  spinSound.play();
+
+  const loops = 6;
+  currentResultIndex = Math.floor(Math.random() * images.length);
+
+  const finalIndex = loops * images.length + currentResultIndex;
+  const targetX = finalIndex * SYMBOL_WIDTH;
+
+  animate(targetX);
+}
+
+function animate(targetX) {
+  const startTime = performance.now();
+  const duration = 4000;
+  const spinPhase = 0.6;
+  const fullReelWidth = images.length * SYMBOL_WIDTH;
+
+  function frame(now) {
+    const elapsed = now - startTime;
+    const progress = elapsed / duration;
+
+    if (progress < 1) {
+      if (progress < spinPhase) {
+        posX = (now * 2) % fullReelWidth;
+      } else {
+        const brakeProgress = (progress - spinPhase) / (1 - spinPhase);
+        const eased = 1 - Math.pow(1 - brakeProgress, 3);
+
+        const startBrakePos = posX;
+        const dist = (targetX % fullReelWidth) - (startBrakePos % fullReelWidth);
+        posX = startBrakePos + dist * eased;
+      }
+
+      const displayX = posX % fullReelWidth;
+      slot.style.transform = `translateX(${CENTER_X - displayX - SYMBOL_WIDTH / 2}px) translateY(-50%)`;
+
+      requestAnimationFrame(frame);
+    } else {
+      posX = targetX % fullReelWidth;
+      slot.style.transform = `translateX(${CENTER_X - posX - SYMBOL_WIDTH / 2}px) translateY(-50%)`;
+      finish();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function finish() {
+  running = false;
+
+  spinSound.pause();
+  spinSound.currentTime = 0;
+
+  winSound.currentTime = 0;
+  winSound.play();
+
+  const winnerImage = "ranks/" + images[currentResultIndex];
+
+  const bigWinner = document.getElementById("bigWinner");
+  bigWinner.src = winnerImage;
+  bigWinner.classList.add("show");
+
+  const name = images[currentResultIndex].replace(".png", "").toUpperCase();
+
+  winnerOverlay.classList.add("show");
+  resultText.innerText = `Du bist ${name}!`;
+  resultText.classList.add("show");
+  document.getElementById("slotWrap").classList.add("hide");
+}
+
+function resetSlot() {
+  document.getElementById("slotWrap").classList.remove("hide");
+  document.getElementById("bigWinner").classList.remove("show");
+  winnerOverlay.classList.remove("show");
+  resultText.classList.remove("show");
+  container.classList.remove("show");
+}
+
+window.addEventListener("DOMContentLoaded", function() {
+  const urlParams = new URLSearchParams(window.location.search);
+
+  if (urlParams.get("spin") === "1") {
+    startSpin();
+  }
+});
+
+setTimeout(() => {
+  resetSlot();
+}, 5000); // 5 Sekunden sichtbar
+
+</script>
+
+</body>
+</html>
