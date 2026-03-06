@@ -1,0 +1,39 @@
+<html>
+<head>
+    <title>Slot Machine</title>
+    <script>
+        // Function to trigger the slot machine
+        function triggerSlotMachine() {
+            // Your slot machine logic here
+            console.log('Slot machine triggered!');
+        }
+
+        // Webhook listener
+        const express = require('express');
+        const bodyParser = require('body-parser');
+        const app = express();
+
+        app.use(bodyParser.json());
+
+        // Endpoint to receive POST requests
+        app.post('/webhook', (req, res) => {
+            const data = req.body;
+            // Assuming your webhook sends a specific signal to trigger the machine
+            if (data.trigger === 'slot') {
+                triggerSlotMachine();
+                return res.status(200).send('Slot machine triggered');
+            }
+            return res.status(400).send('Invalid request');
+        });
+
+        const PORT = process.env.PORT || 3000;
+        app.listen(PORT, () => {
+            console.log(`Listening on port ${PORT}`);
+        });
+    </script>
+</head>
+<body>
+    <h1>Welcome to the Slot Machine</h1>
+    <p>Webhook listener is active.</p>
+</body>
+</html>
